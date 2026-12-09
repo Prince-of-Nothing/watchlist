@@ -1,0 +1,9 @@
+[workspace]
+members = ["crates/watchlist-core", "src-tauri"]
+resolver = "3"
+
+[profile.dev]
+# Full debuginfo made builds/APKs enormous and pushed this machine into its
+# small page file. Line tables are enough for a development build.
+debug = 1
+incremental = false

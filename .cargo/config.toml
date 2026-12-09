@@ -1,0 +1,3 @@
+[build]
+# Keep parallel rustc processes within this machine's RAM/page-file budget.
+jobs = 4
