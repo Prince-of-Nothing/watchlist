@@ -2,10 +2,14 @@ name: Build
 
 # Runs on every push (any branch), every pull request, and manually.
 # Builds the app for every platform and uploads the results as artifacts.
+# Pushing a version tag (e.g. `git tag v0.1.0 && git push origin v0.1.0`)
+# additionally publishes a permanent GitHub Release with the builds attached.
 # NOTE: this repo's root is the watchlist folder itself, so paths below
 # are relative to the repo root (no extra "watchlist/" prefix).
 on:
   push:
+    branches: ['**']
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -141,3 +145,31 @@ jobs:
           path: src-tauri/gen/android/app/build/outputs/apk/**/release/*.apk
           if-no-files-found: warn
           retention-days: 30
+
+  # ---------------------------------------------------------------- Release
+  # Only on version tags (v*): publish a permanent GitHub Release carrying
+  # the Linux/Windows/Android builds from the jobs above.
+  release:
+    name: Publish GitHub Release
+    needs: [linux, windows, android]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Watchlist ${{ github.ref_name }}
+          body: |
+            Automated release built by GitHub Actions from tag `${{ github.ref_name }}`.
+            - Linux: .deb, .rpm and AppImage (in `watchlist-linux/`)
+            - Windows: .msi installer, setup .exe and standalone `watchlist.exe` (in `watchlist-windows/`)
+            - Android: aarch64 APK (in `watchlist-android-apk/`) — unsigned release build
+          files: dist/**
+          generate_release_notes: true
