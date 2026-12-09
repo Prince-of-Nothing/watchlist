@@ -15,3 +15,6 @@ src-tauri/gen/android/app/build
 src-tauri/gen/android/build
 src-tauri/gen/android/local.properties
 src-tauri/gen/android/key.properties
+/watchlist-linux-target/
+/artifacts/*
+!/artifacts/README.md
