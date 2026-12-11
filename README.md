@@ -127,8 +127,10 @@ APK is unsigned and Android will not install it:
 npm run tauri android build -- --apk --ci
 ```
 
-For GitHub builds, run `./scripts/setup-android-signing.ps1` once to upload the
-key as repository secrets. Tag builds fail if the secrets are missing.
+GitHub builds are always signed. Without repository secrets each build uses a
+one-time key, so installing a newer APK means uninstalling the old app first
+(export your library before that). To keep one key across releases, run
+`./scripts/setup-android-signing.ps1` once to upload it as repository secrets.
 
 `artifacts/watchlist-android-release.apk` is a signed universal release APK
 (arm64-v8a, armeabi-v7a, x86, x86_64) built from this source. The app is

@@ -134,33 +134,44 @@ jobs:
           cache-dependency-path: package-lock.json
       - name: Install frontend deps
         run: npm ci
-      # Secrets are set by scripts/setup-android-signing.ps1. Pull requests from
-      # forks have none and get an unsigned APK; a tag build must be signed.
+      # Android only installs signed APKs. With the ANDROID_KEY* secrets (see
+      # scripts/setup-android-signing.ps1) every release has the same key and
+      # installs as an update. Without them a one-time key is made here, so a
+      # newer APK installs only after the old app is uninstalled.
       - name: Prepare signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SECRET_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SECRET_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
+          keystore="$RUNNER_TEMP/release.keystore"
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
-            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
-          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            echo "::error::Android signing secrets are missing; run scripts/setup-android-signing.ps1"
-            exit 1
+            echo "$KEYSTORE_BASE64" | base64 -d > "$keystore"
+            password="$SECRET_PASSWORD"
+            alias="$SECRET_ALIAS"
           else
-            echo "::warning::No signing secrets; this APK is unsigned and cannot be installed"
+            echo "::warning::No signing secrets; signing with a one-time key"
+            password="$(openssl rand -hex 24)"
+            echo "::add-mask::$password"
+            alias=watchlist
+            KSPASS="$password" keytool -genkeypair -keystore "$keystore" -storetype PKCS12 \
+              -alias "$alias" -keyalg RSA -keysize 4096 -validity 10000 \
+              -dname "CN=Watchlist" -storepass:env KSPASS
           fi
+          {
+            echo "ANDROID_KEYSTORE_PATH=$keystore"
+            echo "ANDROID_KEYSTORE_PASSWORD=$password"
+            echo "ANDROID_KEY_ALIAS=$alias"
+          } >> "$GITHUB_ENV"
       - name: Build Android APK
         env:
           NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: npm run tauri android build -- --apk --ci --target aarch64 armv7
       - name: Verify APK signature
-        if: env.ANDROID_KEYSTORE_PATH != ''
         run: |
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)/apksigner"
           find src-tauri/gen/android/app/build/outputs/apk -path '*release*' -name '*.apk' -print0 |
-            xargs -0 -r -n1 "$apksigner" verify --verbose --print-certs
+            xargs -0 -n1 "$apksigner" verify --verbose --print-certs
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
@@ -193,6 +204,7 @@ jobs:
             Automated release built by GitHub Actions from tag `${{ github.ref_name }}`.
             - Linux: .deb, .rpm and AppImage (in `watchlist-linux/`)
             - Windows: .msi installer, setup .exe and standalone `watchlist.exe` (in `watchlist-windows/`)
-            - Android 7.0+: arm64 and 32-bit ARM APK (in `watchlist-android-apk/`) — signed release build
+            - Android 7.0+: arm64 and 32-bit ARM APK (in `watchlist-android-apk/`) — signed. If installing over an older version fails, export your library,
+              uninstall the old app, then install this one.
           files: dist/**
           generate_release_notes: true
