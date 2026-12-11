@@ -14,6 +14,9 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// Release signing comes from the environment so no key or password is committed.
+val releaseKeystore: String? = System.getenv("ANDROID_KEYSTORE_PATH")
+
 android {
     compileSdk = 37
     namespace = "party.oroboros.watchlist"
@@ -24,6 +27,16 @@ android {
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+    }
+    signingConfigs {
+        if (!releaseKeystore.isNullOrEmpty()) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
+        }
     }
     buildTypes {
         getByName("debug") {
@@ -39,6 +52,8 @@ android {
             }
         }
         getByName("release") {
+            // Without a signing config the APK is unsigned and Android will not install it.
+            signingConfig = signingConfigs.findByName("release")
             // LAN sync is plain HTTP; without this the release build cannot pair.
             manifestPlaceholders["usesCleartextTraffic"] = "true"
             optimization {

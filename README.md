@@ -119,12 +119,16 @@ The debug APK is
 Debug builds are large because they carry symbols; the workspace trims them to
 line tables and the final APK is copied to `artifacts/`.
 
-A release build is smaller but unsigned; sign the output with `apksigner`
-before installing:
+A release build is smaller. It is signed when `ANDROID_KEYSTORE_PATH`,
+`ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS` are set; without them the
+APK is unsigned and Android will not install it:
 
 ```powershell
 npm run tauri android build -- --apk --ci
 ```
+
+For GitHub builds, run `./scripts/setup-android-signing.ps1` once to upload the
+key as repository secrets. Tag builds fail if the secrets are missing.
 
 `artifacts/watchlist-android-release.apk` is a signed universal release APK
 (arm64-v8a, armeabi-v7a, x86, x86_64) built from this source. The app is

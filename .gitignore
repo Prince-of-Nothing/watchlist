@@ -18,3 +18,7 @@ src-tauri/gen/android/key.properties
 /watchlist-linux-target/
 /artifacts/*
 !/artifacts/README.md
+
+# Signing keys
+*.keystore
+*.jks
